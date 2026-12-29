@@ -1,0 +1,122 @@
+#!/bin/sh /etc/rc.common
+
+START=98
+USE_PROCD=1
+
+get_cpufreq_dir() {
+	if [ -d /sys/devices/system/cpu/cpufreq/policy0 ]; then
+		echo /sys/devices/system/cpu/cpufreq/policy0
+	elif [ -d /sys/devices/system/cpu/cpu0/cpufreq ]; then
+		echo /sys/devices/system/cpu/cpu0/cpufreq
+	fi
+}
+
+value_in_list() {
+	local needle="$1"
+	local list="$2"
+	local item
+	for item in $list; do
+		[ "$item" = "$needle" ] && return 0
+	done
+	return 1
+}
+
+apply_cpufreq() {
+	local enabled governor min_freq max_freq dir avail_gov avail_freq cur_min cur_max
+	config_get_bool enabled main enabled 1
+	[ "$enabled" -eq 1 ] || return 0
+
+	dir=$(get_cpufreq_dir)
+	[ -n "$dir" ] || return 0
+
+	config_get governor main governor "schedutil"
+	config_get min_freq main min_freq ""
+	config_get max_freq main max_freq ""
+
+	if [ -r "$dir/scaling_available_governors" ] && [ -w "$dir/scaling_governor" ]; then
+		avail_gov=$(cat "$dir/scaling_available_governors")
+		if value_in_list "$governor" "$avail_gov"; then
+			echo "$governor" > "$dir/scaling_governor" 2>/dev/null || true
+		fi
+	fi
+
+	if [ -r "$dir/scaling_available_frequencies" ]; then
+		avail_freq=$(cat "$dir/scaling_available_frequencies")
+		[ -n "$min_freq" ] && ! value_in_list "$min_freq" "$avail_freq" && min_freq=""
+		[ -n "$max_freq" ] && ! value_in_list "$max_freq" "$avail_freq" && max_freq=""
+	fi
+
+	cur_min=$(cat "$dir/scaling_min_freq" 2>/dev/null || echo 0)
+	cur_max=$(cat "$dir/scaling_max_freq" 2>/dev/null || echo 999999999)
+
+	# Adjust ordering safely so min <= max at all times
+	if [ -n "$max_freq" ] && [ -n "$min_freq" ] && [ "$min_freq" -gt "$max_freq" ]; then
+		min_freq="$max_freq"
+	fi
+
+	if [ -n "$max_freq" ] && [ -w "$dir/scaling_max_freq" ] && [ "$max_freq" -ge "$cur_min" ]; then
+		echo "$max_freq" > "$dir/scaling_max_freq" 2>/dev/null || true
+	fi
+	if [ -n "$min_freq" ] && [ -w "$dir/scaling_min_freq" ]; then
+		echo "$min_freq" > "$dir/scaling_min_freq" 2>/dev/null || true
+	fi
+	if [ -n "$max_freq" ] && [ -w "$dir/scaling_max_freq" ]; then
+		echo "$max_freq" > "$dir/scaling_max_freq" 2>/dev/null || true
+	fi
+}
+
+apply_tcp_cc() {
+	local tcp_cc avail_cc
+	config_get tcp_cc turbo tcp_cc "bbr"
+	[ -r /proc/sys/net/ipv4/tcp_available_congestion_control ] || return 0
+	avail_cc=$(cat /proc/sys/net/ipv4/tcp_available_congestion_control)
+	if value_in_list "$tcp_cc" "$avail_cc"; then
+		sysctl -qw "net.ipv4.tcp_congestion_control=$tcp_cc" || true
+	fi
+}
+
+sync_turbo_uci() {
+	local fo fo_hw ps sf cur_fo cur_fo_hw cur_ps cur_sf fw_changed=0 net_changed=0
+	config_get_bool fo turbo flow_offloading 1
+	config_get_bool fo_hw turbo flow_offloading_hw 0
+	config_get ps turbo packet_steering "2"
+	config_get sf turbo steering_flows "128"
+
+	cur_fo=$(uci -q get firewall.@defaults[0].flow_offloading || echo 0)
+	cur_fo_hw=$(uci -q get firewall.@defaults[0].flow_offloading_hw || echo 0)
+	if [ "$cur_fo" != "$fo" ] || [ "$cur_fo_hw" != "$fo_hw" ]; then
+		uci set firewall.@defaults[0].flow_offloading="$fo"
+		uci set firewall.@defaults[0].flow_offloading_hw="$fo_hw"
+		uci commit firewall
+		fw_changed=1
+	fi
+
+	cur_ps=$(uci -q get network.globals.packet_steering || echo 0)
+	cur_sf=$(uci -q get network.globals.steering_flows || echo 0)
+	if [ "$cur_ps" != "$ps" ] || [ "$cur_sf" != "$sf" ]; then
+		uci set network.globals.packet_steering="$ps"
+		uci set network.globals.steering_flows="$sf"
+		uci commit network
+		net_changed=1
+	fi
+
+	[ "$fw_changed" -eq 1 ] && /etc/init.d/firewall reload >/dev/null 2>&1 || true
+	[ "$net_changed" -eq 1 ] && [ -x /etc/init.d/packet_steering ] && /etc/init.d/packet_steering reload >/dev/null 2>&1 || true
+}
+
+start_service() {
+	config_load r2s_cpufreq
+	apply_cpufreq
+	apply_tcp_cc
+}
+
+reload_service() {
+	config_load r2s_cpufreq
+	apply_cpufreq
+	apply_tcp_cc
+	sync_turbo_uci
+}
+
+service_triggers() {
+	procd_add_reload_trigger "r2s_cpufreq"
+}

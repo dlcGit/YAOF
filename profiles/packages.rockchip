@@ -1,2 +1,35 @@
 # Platform
 kmod-hwmon-pwmfan
+r8152-firmware
+
+# USB WiFi (COMFAST CF-811AC / RTL8811CU-8821CU 0bda:c811) AP/Master Mode
+kmod-rtw88-8821cu
+wpad-mbedtls
+iw
+iwinfo
+wireless-regdb
+usb-modeswitch
+usbutils
+
+# Web Terminal & Wake on LAN
+luci-app-ttyd
+luci-i18n-ttyd-zh-cn
+luci-app-wol
+luci-i18n-wol-zh-cn
+
+# CPU, IRQ & System Tuning
+cpupower
+luci-app-irqbalance
+luci-i18n-irqbalance-zh-cn
+luci-app-commands
+luci-i18n-commands-zh-cn
+luci-app-ramfree
+luci-i18n-ramfree-zh-cn
+luci-app-taskplan
+luci-i18n-taskplan-zh-cn
+luci-app-watchcat
+luci-i18n-watchcat-zh-cn
+luci-app-nlbwmon
+luci-i18n-nlbwmon-zh-cn
+htop
+iperf3

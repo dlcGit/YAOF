@@ -1,0 +1,14 @@
+{
+	"admin/system/r2s_tuning": {
+		"title": "CPU 调频与加速",
+		"order": 65,
+		"action": {
+			"type": "view",
+			"path": "system/r2s-tuning"
+		},
+		"depends": {
+			"acl": [ "luci-app-r2s-tuning" ],
+			"uci": { "r2s_cpufreq": true }
+		}
+	}
+}

@@ -1,0 +1,42 @@
+#!/bin/sh
+
+# LAN IP -> 192.168.11.1/24 (OpenWrt 25.12 config_generate uses list ipaddr CIDR; runs after zzz-default-settings)
+uci -q delete network.lan.ipaddr
+uci -q delete network.lan.netmask
+uci add_list network.lan.ipaddr='192.168.11.1/24'
+uci commit network
+
+# Ensure irqbalance is enabled for RK3328 quad-core IRQ distribution
+if [ -f /etc/config/irqbalance ]; then
+	uci set irqbalance.irqbalance.enabled='1'
+	uci commit irqbalance
+fi
+
+# Enable CPU frequency / Turbo tuning service
+if [ -x /etc/init.d/r2s-cpufreq ]; then
+	/etc/init.d/r2s-cpufreq enable >/dev/null 2>&1 || true
+fi
+
+# Sync Turbo ACC baseline with firewall & network config on first boot
+if [ -f /etc/config/r2s_cpufreq ]; then
+	fo=$(uci -q get firewall.@defaults[0].flow_offloading || echo 1)
+	fo_hw=$(uci -q get firewall.@defaults[0].flow_offloading_hw || echo 0)
+	ps=$(uci -q get network.globals.packet_steering || echo 2)
+	sf=$(uci -q get network.globals.steering_flows || echo 128)
+	uci set r2s_cpufreq.turbo.flow_offloading="$fo"
+	uci set r2s_cpufreq.turbo.flow_offloading_hw="$fo_hw"
+	uci set r2s_cpufreq.turbo.packet_steering="$ps"
+	uci set r2s_cpufreq.turbo.steering_flows="$sf"
+	uci commit r2s_cpufreq
+fi
+
+# Ensure rtw88 deep sleep disabled for AP (Master) mode stability
+mkdir -p /etc/modprobe.d
+if [ ! -f /etc/modprobe.d/rtw88.conf ]; then
+	echo 'options rtw88_core disable_lps_deep=y' > /etc/modprobe.d/rtw88.conf
+fi
+
+# Clear LuCI caches
+rm -rf /tmp/luci-modulecache /tmp/luci-indexcache 2>/dev/null || true
+
+exit 0

@@ -1,0 +1,12 @@
+config cpufreq 'main'
+	option enabled '1'
+	option governor 'schedutil'
+	option min_freq '816000'
+	option max_freq '1296000'
+
+config turbo 'turbo'
+	option flow_offloading '1'
+	option flow_offloading_hw '0'
+	option packet_steering '2'
+	option steering_flows '128'
+	option tcp_cc 'bbr'
