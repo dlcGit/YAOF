@@ -40,6 +40,15 @@ if [ ! -f /etc/modprobe.d/rtw88.conf ]; then
 	echo 'options rtw88_core disable_lps_deep=y' > /etc/modprobe.d/rtw88.conf
 fi
 
+# Enable Vlmcsd KMS server on LAN with DNS SRV auto-activation (no WAN exposure)
+if [ -f /etc/config/vlmcsd ]; then
+	uci set vlmcsd.config.enabled='1'
+	uci set vlmcsd.config.auto_activate='1'
+	uci set vlmcsd.config.internet_access='0'
+	uci commit vlmcsd
+	[ -x /etc/init.d/vlmcsd ] && /etc/init.d/vlmcsd enable >/dev/null 2>&1 || true
+fi
+
 # Clear LuCI caches
 rm -rf /tmp/luci-modulecache /tmp/luci-indexcache 2>/dev/null || true
 

@@ -33,3 +33,8 @@ luci-app-nlbwmon
 luci-i18n-nlbwmon-zh-cn
 htop
 iperf3
+
+# KMS Server (pinned ImmortalWrt 25.12.2 APKs via scripts/build.sh)
+vlmcsd
+luci-app-vlmcsd
+luci-i18n-vlmcsd-zh-cn

@@ -113,6 +113,33 @@ if ! grep -qxF "$FEED_URL" "${IB_DIR}/repositories"; then
     sed -i "1i ${FEED_URL}" "${IB_DIR}/repositories"
 fi
 
+fetch_extra_rockchip_apks() {
+    local imm_base="https://downloads.immortalwrt.org/releases/25.12.2/packages/aarch64_generic"
+    local imm_key_url="https://raw.githubusercontent.com/immortalwrt/keyring/master/apk/immortalwrt-25.12.pem"
+    mkdir -p "${IB_DIR}/packages" "${IB_DIR}/keys"
+    log "Fetching ImmortalWrt 25.12 APK signing key for pinned vlmcsd packages"
+    curl -fsSL --retry 3 --retry-delay 2 "$imm_key_url" -o "${IB_DIR}/keys/immortalwrt-25.12.pem" || die "Failed to download ImmortalWrt APK signing key"
+
+    local entry feed fname sha dst actual
+    for entry in \
+        "packages|vlmcsd-2020.03.30~e5990804-r8.apk|a51b8d9317ab60609576c80253244c8783561b7feebafb0aab0d3592cc8148d2" \
+        "luci|luci-app-vlmcsd-26.298.29275~c84adb9.apk|e2a7f8951fb7ab53fff1bbc886d44c12f725ac4cf5b7b64cf8a69f6df34c3d42" \
+        "luci|luci-i18n-vlmcsd-zh-cn-26.298.29275~c84adb9.apk|db15b68fdfd7d006964ddd6231bef108e0b23afcac97a4186c74d596e289ebcb"; do
+        IFS='|' read -r feed fname sha <<< "$entry"
+        dst="${IB_DIR}/packages/${fname}"
+        if [ ! -s "$dst" ]; then
+            log "Fetching ${fname} from ImmortalWrt 25.12.2 (${feed})"
+            curl -fsSL --retry 3 --retry-delay 2 "${imm_base}/${feed}/${fname}" -o "$dst" || die "Failed to download ${fname}"
+        fi
+        actual="$(sha256sum "$dst" | awk '{print $1}')"
+        [ "$actual" = "$sha" ] || die "SHA-256 mismatch for ${fname}: got ${actual}, expected ${sha}"
+    done
+}
+
+if [ "$TARGET" = "rockchip" ]; then
+    fetch_extra_rockchip_apks
+fi
+
 OVERLAY_DIR="${WORK_DIR}/overlay"
 rm -rf "$OVERLAY_DIR"
 mkdir -p "$OVERLAY_DIR"
