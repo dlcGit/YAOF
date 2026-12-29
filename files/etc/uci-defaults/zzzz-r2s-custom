@@ -49,6 +49,26 @@ if [ -f /etc/config/vlmcsd ]; then
 	[ -x /etc/init.d/vlmcsd ] && /etc/init.d/vlmcsd enable >/dev/null 2>&1 || true
 fi
 
+# Tune Watchcat ping target to domestic Anycast DNS (avoid false reboots on 8.8.8.8)
+if [ -f /etc/config/watchcat ] && [ "$(uci -q get watchcat.@watchcat[0].pinghosts)" = '8.8.8.8' ]; then
+	uci set watchcat.@watchcat[0].pinghosts='223.5.5.5'
+	uci commit watchcat
+fi
+
+# Increase dnsmasq cache size (R2S has 1 GiB RAM)
+if [ -f /etc/config/dhcp ]; then
+	uci set dhcp.@dnsmasq[0].cachesize='4096'
+	uci commit dhcp
+fi
+
+# Improve uhttpd concurrency and keepalive for smoother LuCI loading (after zzz-default-settings)
+if [ -f /etc/config/uhttpd ]; then
+	uci set uhttpd.main.max_requests='16'
+	uci set uhttpd.main.http_keepalive='20'
+	uci set uhttpd.main.tcp_keepalive='1'
+	uci commit uhttpd
+fi
+
 # Clear LuCI caches
 rm -rf /tmp/luci-modulecache /tmp/luci-indexcache 2>/dev/null || true
 
