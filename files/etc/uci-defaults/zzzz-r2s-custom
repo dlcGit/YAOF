@@ -31,6 +31,10 @@ if [ -f /etc/config/r2s_cpufreq ]; then
 fi
 
 # Ensure rtw88 deep sleep disabled for AP (Master) mode stability
+# OpenWrt kmodloader reads /etc/modules.d/* (not /etc/modprobe.d/*)
+if [ -f /etc/modules.d/rtw88 ]; then
+	echo 'rtw88_core disable_lps_deep=y' > /etc/modules.d/rtw88
+fi
 mkdir -p /etc/modprobe.d
 if [ ! -f /etc/modprobe.d/rtw88.conf ]; then
 	echo 'options rtw88_core disable_lps_deep=y' > /etc/modprobe.d/rtw88.conf

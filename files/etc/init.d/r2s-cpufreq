@@ -104,16 +104,24 @@ sync_turbo_uci() {
 	[ "$net_changed" -eq 1 ] && [ -x /etc/init.d/packet_steering ] && /etc/init.d/packet_steering reload >/dev/null 2>&1 || true
 }
 
+apply_rtw88_tuning() {
+	if [ -w /sys/module/rtw88_core/parameters/disable_lps_deep ]; then
+		echo Y > /sys/module/rtw88_core/parameters/disable_lps_deep 2>/dev/null || true
+	fi
+}
+
 start_service() {
 	config_load r2s_cpufreq
 	apply_cpufreq
 	apply_tcp_cc
+	apply_rtw88_tuning
 }
 
 reload_service() {
 	config_load r2s_cpufreq
 	apply_cpufreq
 	apply_tcp_cc
+	apply_rtw88_tuning
 	sync_turbo_uci
 }
 
