@@ -154,6 +154,33 @@ log "Fetching fuck utility: ${FUCK_URL}"
 curl -fsSL --retry 3 --retry-delay 2 "$FUCK_URL" -o "${OVERLAY_DIR}/usr/bin/fuck" || die "Failed to download clean-overlay.sh"
 chmod +x "${OVERLAY_DIR}/usr/bin/fuck"
 
+fetch_homebox_binary() {
+    local hb_ver="v0.2.0"
+    local hb_asset="homebox-linux-arm64-musl.tar.gz"
+    local hb_bin="homebox-linux-arm64-musl"
+    local hb_sha="a8682498ae848489dcc4a5483f4e3a657cf4cf0a25af49a38f6751283b1046e8"
+    local hb_url="https://github.com/XGHeaven/homebox/releases/download/${hb_ver}/${hb_asset}"
+    local tmp_tgz
+    tmp_tgz="$(mktemp)"
+
+    log "Fetching Homebox ${hb_ver} (${hb_asset})"
+    curl -fsSL --retry 3 --retry-delay 2 "$hb_url" -o "$tmp_tgz" || { rm -f "$tmp_tgz"; die "Failed to download ${hb_asset}"; }
+    local actual
+    actual="$(sha256sum "$tmp_tgz" | awk '{print $1}')"
+    if [ "$actual" != "$hb_sha" ]; then
+        rm -f "$tmp_tgz"
+        die "SHA-256 mismatch for ${hb_asset}: got ${actual}, expected ${hb_sha}"
+    fi
+    tar -xzf "$tmp_tgz" -O "$hb_bin" > "${OVERLAY_DIR}/usr/bin/homebox" || { rm -f "$tmp_tgz"; die "Failed to extract ${hb_bin}"; }
+    rm -f "$tmp_tgz"
+    chmod 755 "${OVERLAY_DIR}/usr/bin/homebox"
+    [ -s "${OVERLAY_DIR}/usr/bin/homebox" ] || die "Extracted Homebox binary is empty"
+}
+
+if [ "$TARGET" = "rockchip" ]; then
+    fetch_homebox_binary
+fi
+
 mkdir -p "${OVERLAY_DIR}/etc/apk/keys"
 cp -af "${IB_DIR}/keys/custom-feed.rsa.pub" "${OVERLAY_DIR}/etc/apk/keys/"
 

@@ -49,6 +49,11 @@ if [ -f /etc/config/vlmcsd ]; then
 	[ -x /etc/init.d/vlmcsd ] && /etc/init.d/vlmcsd enable >/dev/null 2>&1 || true
 fi
 
+# Enable Homebox LAN speedtest server (port 3300, WAN rejected by fw4)
+if [ -x /usr/bin/homebox ] && [ -x /etc/init.d/homebox ]; then
+	/etc/init.d/homebox enable >/dev/null 2>&1 || true
+fi
+
 # Tune Watchcat ping target to domestic Anycast DNS (avoid false reboots on 8.8.8.8)
 if [ -f /etc/config/watchcat ] && [ "$(uci -q get watchcat.@watchcat[0].pinghosts)" = '8.8.8.8' ]; then
 	uci set watchcat.@watchcat[0].pinghosts='223.5.5.5'
