@@ -54,6 +54,16 @@ if [ -x /usr/bin/homebox ] && [ -x /etc/init.d/homebox ]; then
 	/etc/init.d/homebox enable >/dev/null 2>&1 || true
 fi
 
+# Register CF-811AC (rtw88_8821cu) USB firmware-hang watchdog in cron and enable crond
+if [ -x /usr/bin/rtw88-watchdog.sh ]; then
+	mkdir -p /etc/crontabs
+	touch /etc/crontabs/root
+	if ! grep -qF '/usr/bin/rtw88-watchdog.sh' /etc/crontabs/root; then
+		echo '* * * * * /usr/bin/rtw88-watchdog.sh' >> /etc/crontabs/root
+	fi
+	[ -x /etc/init.d/cron ] && /etc/init.d/cron enable >/dev/null 2>&1 || true
+fi
+
 # Tune Watchcat ping target to domestic Anycast DNS (avoid false reboots on 8.8.8.8)
 if [ -f /etc/config/watchcat ] && [ "$(uci -q get watchcat.@watchcat[0].pinghosts)" = '8.8.8.8' ]; then
 	uci set watchcat.@watchcat[0].pinghosts='223.5.5.5'
